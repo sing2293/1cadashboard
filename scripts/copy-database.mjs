@@ -1,14 +1,14 @@
 /**
  * Copies this app's Postgres database to another server and checks the copy.
  *
- *   node scripts/copy-database.mjs            copy DATABASE_URL → CANADA_DATABASE_URL
+ *   node scripts/copy-database.mjs            copy DATABASE_URL → CA_DATABASE_URL
  *   node scripts/copy-database.mjs --reset    same, first dropping the target's copy of these tables
  *   node scripts/copy-database.mjs --verify   only compare the two
  *
- * Needs Docker (it supplies pg_dump and psql) and both URLs in .env. The source
- * is only read. Rows stream from one server to the other; nothing is written to
- * this machine. The target URL must be a session connection (Supabase: the
- * session pooler, port 5432). Pause the sync for the final copy: rows written
+ * Needs Docker (it supplies pg_dump and psql) and both URLs in .env or .env.local. The
+ * source is only read. Rows stream from one server to the other; nothing is
+ * written to this machine. The target must be the Sales project in Supabase, by
+ * its pooler address; the copy uses the pooler's session port (5432). Pause the sync for the final copy: rows written
  * to the source while it runs show up as differences.
  */
 import { spawnSync } from "node:child_process";
@@ -20,6 +20,10 @@ config({ path: [".env.local", ".env"], quiet: true });
 const reset = process.argv.includes("--reset");
 const verifyOnly = process.argv.includes("--verify");
 const IMAGE = "postgres:17-alpine";
+/** 1Ca_Sales_Dashboard in Supabase (ca-central-1), the only project this may write to. */
+const PROJECT = "kxaheyevcawkwhgjzbvd";
+/** Both databases are throwaway containers: scripts' own rehearsal, never a real copy. */
+const rehearsal = Boolean(process.env.COPY_DOCKER_NETWORK);
 
 const need = (name) => process.env[name] || fail(`${name} is not set in .env`);
 function fail(message) {
@@ -28,12 +32,17 @@ function fail(message) {
 }
 
 const source = new URL(need("DATABASE_URL"));
-const target = new URL(need("CANADA_DATABASE_URL"));
+const target = new URL(need("CA_DATABASE_URL"));
 // Neon's pooler can't serve pg_dump; its direct host is the same name without "-pooler".
 if (source.hostname.endsWith(".neon.tech")) source.hostname = source.hostname.replace("-pooler.", ".");
 if (source.host === target.host && source.pathname === target.pathname) fail("source and target are the same database");
 if (target.hostname.endsWith(".neon.tech")) fail("the target is a Neon database; did the two URLs get swapped?");
-if (target.port === "6543") fail("the target is a transaction pooler; use the session pooler (port 5432)");
+if (!rehearsal) {
+  if (!(target.username + target.hostname).includes(PROJECT)) fail("CA_DATABASE_URL isn't the 1Ca_Sales_Dashboard project");
+  if (!target.hostname.endsWith(".pooler.supabase.com")) fail("CA_DATABASE_URL is the direct address; use the pooler string (host ends in pooler.supabase.com)");
+  // The transaction pooler (6543) is right for the app, but can't run a copy.
+  target.port = "5432";
+}
 
 const isSupabase = (url) => /\.supabase\.(com|co)$/.test(url.hostname);
 const CA = readFileSync(new URL("../src/lib/pg-config.ts", import.meta.url), "utf8").match(/-----BEGIN[\s\S]+?END CERTIFICATE-----/)[0];
