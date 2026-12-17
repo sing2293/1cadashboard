@@ -1,5 +1,6 @@
 import { PrismaClient } from "@prisma/client";
 import { PrismaPg } from "@prisma/adapter-pg";
+import { pgConfig } from "@/lib/pg-config";
 
 // Lazy-init the client. Vercel's build step imports every route module to
 // extract metadata; if `DATABASE_URL` isn't set yet at that point, we mustn't
@@ -14,7 +15,7 @@ function build(): PrismaClient {
       "DATABASE_URL is not set. Configure it in Vercel project env vars.",
     );
   }
-  const adapter = new PrismaPg({ connectionString: process.env.DATABASE_URL });
+  const adapter = new PrismaPg(pgConfig(process.env.DATABASE_URL));
   const client = new PrismaClient({ adapter });
   if (process.env.NODE_ENV !== "production") globalForPrisma._prisma = client;
   return client;

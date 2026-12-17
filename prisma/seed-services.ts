@@ -1,6 +1,7 @@
 import "dotenv/config";
 import { PrismaClient } from "@prisma/client";
 import { PrismaPg } from "@prisma/adapter-pg";
+import { pgConfig } from "../src/lib/pg-config";
 
 /**
  * Initial seed for the service catalog. Categories are derived from the top-
@@ -144,7 +145,7 @@ const CATALOG: SeedEntry[] = [
 async function main() {
   if (!process.env.DATABASE_URL) throw new Error("DATABASE_URL not set");
   const prisma = new PrismaClient({
-    adapter: new PrismaPg({ connectionString: process.env.DATABASE_URL }),
+    adapter: new PrismaPg(pgConfig(process.env.DATABASE_URL)),
   });
 
   for (const entry of CATALOG) {

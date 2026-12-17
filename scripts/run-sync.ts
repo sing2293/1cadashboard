@@ -1,6 +1,7 @@
 import { config } from "dotenv";
 import { PrismaClient } from "@prisma/client";
 import { PrismaPg } from "@prisma/adapter-pg";
+import { pgConfig } from "../src/lib/pg-config";
 import { runIncrementalSync } from "../src/lib/sync/runner";
 import { syncersFor } from "../src/lib/sync/syncers";
 
@@ -32,7 +33,7 @@ async function main() {
   if (!process.env.DATABASE_URL) throw new Error("DATABASE_URL not set");
 
   const prisma = new PrismaClient({
-    adapter: new PrismaPg({ connectionString: process.env.DATABASE_URL }),
+    adapter: new PrismaPg(pgConfig(process.env.DATABASE_URL)),
   });
 
   const company = await prisma.company.findUnique({ where: { slug } });
